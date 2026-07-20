@@ -2,23 +2,22 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>AI Game Engine - Llama Edition</title>
+    <title>AI Game Agent - Self Correcting Llama</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: monospace; }
         body { display: flex; height: 100vh; background: #0f111a; color: #fff; }
         
-        #panel { width: 380px; padding: 20px; border-right: 2px solid #222536; display: flex; flex-direction: column; gap: 12px; }
-        h2 { color: #00ffcc; font-size: 1.2rem; }
+        #panel { width: 420px; padding: 20px; border-right: 2px solid #222536; display: flex; flex-direction: column; gap: 12px; }
+        h2 { color: #00ffcc; font-size: 1.1rem; }
         
         input, textarea, select, button { 
             width: 100%; padding: 10px; background: #1a1d2e; border: 1px solid #333752; color: #fff; border-radius: 5px; 
         }
-        textarea { height: 90px; resize: none; }
+        textarea { height: 80px; resize: none; }
         button { background: #00ffcc; color: #000; font-weight: bold; border: none; cursor: pointer; }
         button:hover { background: #00ccb1; }
         
-        #log-container { flex: 1; background: #08090d; border: 1px solid #222536; border-radius: 5px; padding: 10px; overflow-y: auto; font-size: 0.8rem; color: #aaa; white-space: pre-wrap; }
-        .log-title { color: #ffcc00; font-weight: bold; margin-top: 5px; }
+        #log-container { flex: 1; background: #08090d; border: 1px solid #222536; border-radius: 5px; padding: 10px; overflow-y: auto; font-size: 0.75rem; color: #aaa; white-space: pre-wrap; line-height: 1.4; }
         
         #game-container { flex: 1; background: #000; }
         iframe { width: 100%; height: 100%; border: none; }
@@ -27,30 +26,23 @@
 <body>
 
     <div id="panel">
-        <h2>AI GAME ENGINE (LLAMA)</h2>
+        <h2>AI GAME AGENT (SELF-CORRECTING)</h2>
         
         <label>Groq API Key:</label>
         <input type="password" id="apiKey" placeholder="gsk_..." />
         
-        <label>Model Llama:</label>
+        <label>Model:</label>
         <select id="model">
             <option value="llama-3.3-70b-versatile">Llama 3.3 70B (Paling Pintar)</option>
-            <option value="llama-3.1-8b-instant">Llama 3.1 8B (Super Ngebut)</option>
         </select>
         
-        <label>Perintah Game:</label>
-        <textarea id="prompt" placeholder="Contoh: Buatkan game 3D horor labirin pake Three.js..."></textarea>
+        <label>Perintah / Modifikasi Game:</label>
+        <textarea id="prompt" placeholder="Contoh: Buatkan game 3D horor labirin..."></textarea>
         
-        <label>Mode Eksekusi:</label>
-        <select id="mode">
-            <option value="fast">Mode 1: Sat Set (Langsung Buat)</option>
-            <option value="think">Mode 2: Mikir Dulu (Planning Detail)</option>
-        </select>
+        <button onclick="runAgent()">JALANKAN AGENT & TESTER</button>
         
-        <button onclick="generateGame()">GENERATE GAME</button>
-        
-        <div class="log-title">PROSES / INGATAN LLAMA:</div>
-        <div id="log-container">Menunggu perintah...</div>
+        <div style="color: #ffcc00; font-weight: bold; margin-top: 5px;">LOG PROSES & DEBUGGING AI:</div>
+        <div id="log-container">Menunggu perintah... Pastikan API key terisi.</div>
     </div>
 
     <div id="game-container">
@@ -58,15 +50,11 @@
     </div>
 
     <script>
-        async function callLlama(apiKey, model, systemInstruction, userPrompt) {
-            const url = 'https://api.groq.com/openai/v1/chat/completions';
-            
-            const messages = [];
-            if (systemInstruction) {
-                messages.push({ role: 'system', content: systemInstruction });
-            }
-            messages.push({ role: 'user', content: userPrompt });
+        let chatHistory = [];
+        let lastGeneratedCode = "";
 
+        async function callGroqAPI(apiKey, model, messages) {
+            const url = 'https://api.groq.com/openai/v1/chat/completions';
             const response = await fetch(url, {
                 method: 'POST',
                 headers: {
@@ -76,7 +64,7 @@
                 body: JSON.stringify({
                     model: model,
                     messages: messages,
-                    temperature: 0.6
+                    temperature: 0.4
                 })
             });
 
@@ -85,55 +73,66 @@
             return data.choices[0].message.content;
         }
 
-        async function generateGame() {
+        async function runAgent() {
             const apiKey = document.getElementById('apiKey').value.trim();
             const model = document.getElementById('model').value;
             const prompt = document.getElementById('prompt').value.trim();
-            const mode = document.getElementById('mode').value;
             const logBox = document.getElementById('log-container');
             const iframe = document.getElementById('game-preview');
 
-            if (!apiKey) return alert('Masukin Groq API Key lu dulu (awalan gsk_...)!');
-            if (!prompt) return alert('Isi perintah game-nya!');
+            if (!apiKey) return alert('Masukin Groq API Key lu dulu (gsk_...)!');
+            if (!prompt) return alert('Isi perintahnya!');
 
-            logBox.innerText = "> Mengirim perintah ke Llama...\n";
+            logBox.innerText += `\n\n> [USER]: ${prompt}\n`;
 
             try {
-                let code = "";
-                
-                if (mode === 'fast') {
-                    logBox.innerText += "> Mode Sat Set: Llama langsung buat kode HTML & JS...\n";
-                    
-                    const sysInst = "Kamu adalah Engine Pembuat Game murni. HANYA berikan kode HTML tunggal lengkap dengan JavaScript (Three.js/Canvas) di dalamnya. DILARANG MENULIS TEKS PENJELASAN, SALAM, ATAU MARKDOWN.";
-                    const rawCode = await callLlama(apiKey, model, sysInst, prompt);
-                    code = rawCode.replace(/```html/g, "").replace(/```/g, "").trim();
-                    
-                    logBox.innerText += "\n[BERHASIL] Selesai!";
-
-                } else {
-                    logBox.innerText += "> Mode Mikir: Menganalisis struktur, horor & kontrol...\n";
-                    
-                    // Tahap Berpikir
-                    const thinkPrompt = `Analisis perintah game ini: '${prompt}'. Pikirkan secara mendalam: 1. Suasana (horor, lighting). 2. Objek 3D/2D. 3. Kontrol & cara main. Tuliskan ringkas.`;
-                    const sysInstThink = "Kamu adalah Senior Game Designer. Pikirkan rencana pembuatan game secara detail.";
-                    const thoughtLog = await callLlama(apiKey, model, sysInstThink, thinkPrompt);
-                    
-                    logBox.innerText += "\n--- PIKIRAN LLAMA ---\n" + thoughtLog + "\n-----------------------\n\n> Menulis kode game berdasarkan ingatan...\n";
-
-                    // Tahap Eksekusi Kode
-                    const buildPrompt = `Gunakan hasil pemikiran ini:\n\n${thoughtLog}\n\nBuat kode game HTML + JS (Three.js / Canvas) LENGKAP dan BISA DIMAINKAN. DILARANG MENULIS TEKS PENJELASAN. Kembalikan 100% MURNI kode HTML.`;
-                    const sysInstCode = "Kamu adalah Senior Game Developer Engine. Hasilkan HANYA kode HTML lengkap tanpa teks tambahan.";
-                    
-                    const rawCode = await callLlama(apiKey, model, sysInstCode, buildPrompt);
-                    code = rawCode.replace(/```html/g, "").replace(/```/g, "").trim();
-                    
-                    logBox.innerText += "\n[BERHASIL] Game siap dimainkan!";
+                // 1. Masukkan konteks chat & kode sebelumnya jika ada
+                let contextMessage = prompt;
+                if (lastGeneratedCode) {
+                    contextMessage += `\n\n[KODE GAME SEBELUMNYA YANG HARUS DIEVALUASI/DIUPDATE]:\n${lastGeneratedCode}`;
                 }
 
-                iframe.srcdoc = code;
+                chatHistory.push({ role: 'user', content: contextMessage });
+
+                // --- TAHAP 1: PLANNING & THINKING ---
+                logBox.innerText += `> [Agent]: Menganalisis kebutuhan & merencanakan logika...\n`;
+                const planSystem = "Kamu adalah Senior Game Architect. Analisis perintah user. Tentukan struktur objek, kontrol, dan mekanisme game secara matang.";
+                
+                const planMessages = [{ role: 'system', content: planSystem }, ...chatHistory];
+                const planResult = await callGroqAPI(apiKey, model, planMessages);
+                logBox.innerText += `> [Plan Selesai]\n`;
+
+                // --- TAHAP 2: CODING GENERATION ---
+                logBox.innerText += `> [Agent]: Menulis kode HTML + JS (Three.js/Canvas)...\n`;
+                const codeSystem = "Kamu adalah Web Game Engine. Hasilkan MURNI 100% kode HTML tunggal yang berisi script game yang dapat dimainkan. DILARANG ADA TEKS PENJELASAN ATAU MARKDOWN BLOCKselain kode.";
+                
+                const codePrompt = `Berdasarkan rencana ini:\n${planResult}\nBuat kode game lengkapnya. Jangan pakai teks lain, murni kode HTML.`;
+                const codeMessages = [{ role: 'system', content: codeSystem }, { role: 'user', content: codePrompt }];
+                
+                let rawCode = await callGroqAPI(apiKey, model, codeMessages);
+                let cleanedCode = rawCode.replace(/```html/g, "").replace(/```/g, "").trim();
+
+                // --- TAHAP 3: SELF-CORRECTION / TESTER BUG FIXER ---
+                logBox.innerText += `> [Agent Tester]: Melakukan uji syntax, error check, & perbaikan logika mandiri...\n`;
+                
+                const testerSystem = "Kamu adalah Code Debugger & Bug Fixer yang sangat teliti. Periksa kode HTML/JS ini dari potensi error runtime, syntax keliru, atau CDN Three.js yang putus. Jika ada yang salah, perbaiki secara total dan kembalikan MURNI kode HTML yang sudah 100% bebas error dan bisa dimainkan.";
+                
+                const testerPrompt = `Periksa dan perbaiki kode ini jika ada yang salah:\n\n${cleanedCode}\n\nKembalikan 100% MURNI kode HTML yang sudah diperbaiki. Tanpa teks tambahan.`;
+                const testerMessages = [{ role: 'system', content: testerSystem }, { role: 'user', content: testerPrompt }];
+                
+                let finalRawCode = await callGroqAPI(apiKey, model, testerMessages);
+                lastGeneratedCode = finalRawCode.replace(/```html/g, "").replace(/```/g, "").trim();
+
+                logBox.innerText += `> [SUKSES]: Game selesai di-debug dan siap dimainkan!\n`;
+
+                // Simpan ke history asisten
+                chatHistory.push({ role: 'assistant', content: "Game berhasil dibuat dan diperbaiki." });
+
+                // Inject ke Iframe
+                iframe.srcdoc = lastGeneratedCode;
 
             } catch (err) {
-                logBox.innerText += `\n[ERROR]: ${err.message}`;
+                logBox.innerText += `\n[ERROR AGENT]: ${err.message}\n`;
             }
         }
     </script>
