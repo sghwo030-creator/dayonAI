@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Game Engine - Pure JS</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: monospace; }
+        body { display: flex; height: 100vh; background: #0f111a; color: #fff; }
+        
+        #panel { width: 380px; padding: 20px; border-right: 2px solid #222536; display: flex; flex-direction: column; gap: 12px; }
+        h2 { color: #00ffcc; font-size: 1.2rem; }
+        
+        input, textarea, select, button { 
+            width: 100%; padding: 10px; background: #1a1d2e; border: 1px solid #333752; color: #fff; border-radius: 5px; 
+        }
+        textarea { height: 90px; resize: none; }
+        button { background: #00ffcc; color: #000; font-weight: bold; border: none; cursor: pointer; }
+        button:hover { background: #00ccb1; }
+        
+        #log-container { flex: 1; background: #08090d; border: 1px solid #222536; border-radius: 5px; padding: 10px; overflow-y: auto; font-size: 0.8rem; color: #aaa; white-space: pre-wrap; }
+        .log-title { color: #ffcc00; font-weight: bold; margin-top: 5px; }
+        
+        #game-container { flex: 1; background: #000; }
+        iframe { width: 100%; height: 100%; border: none; }
+    </style>
+</head>
+<body>
+
+    <div id="panel">
+        <h2>AI GAME ENGINE (NO PYTHON)</h2>
+        
+        <label>API Key Gemini:</label>
+        <input type="password" id="apiKey" placeholder="Tempel API Key Gemini di sini..." />
+        
+        <label>Perintah Game:</label>
+        <textarea id="prompt" placeholder="Contoh: Buatkan game 3D horor labirin pake Three.js..."></textarea>
+        
+        <label>Mode Eksekusi:</label>
+        <select id="mode">
+            <option value="fast">Mode 1: Sat Set (Langsung Buat)</option>
+            <option value="think">Mode 2: Mikir Dulu (Planning Detail)</option>
+        </select>
+        
+        <button onclick="generateGame()">GENERATE GAME</button>
+        
+        <div class="log-title">PROSES / INGATAN AI:</div>
+        <div id="log-container">Menunggu perintah...</div>
+    </div>
+
+    <div id="game-container">
+        <iframe id="game-preview"></iframe>
+    </div>
+
+    <script>
+        async function callGemini(apiKey, promptText, systemInstruction = "") {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: promptText }] }]
+            };
+
+            if (systemInstruction) {
+                payload.systemInstruction = {
+                    parts: [{ text: systemInstruction }]
+                };
+            }
+
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await response.json();
+            if (data.error) throw new Error(data.error.message);
+            return data.candidates[0].content.parts[0].text;
+        }
+
+        async function generateGame() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const prompt = document.getElementById('prompt').value.trim();
+            const mode = document.getElementById('mode').value;
+            const logBox = document.getElementById('log-container');
+            const iframe = document.getElementById('game-preview');
+
+            if (!apiKey) return alert('Masukin API Key Gemini lu dulu bro!');
+            if (!prompt) return alert('Isi perintah game-nya dulu!');
+
+            logBox.innerText = "> Perintah diterima...\n";
+
+            try {
+                let code = "";
+                
+                if (mode === 'fast') {
+                    // MODE 1: LANGSUNG GENERATE KODE
+                    logBox.innerText += "> Mode Sat Set: Langsung bikin kode HTML & JS...\n";
+                    
+                    const sysInst = "Kamu adalah Engine Pembuat Game. Berikan MURNI kode HTML tunggal yang didalamnya sudah mencakup CSS dan JS (Three.js/Canvas). DILARANG menulis kata-kata penjelasan, salam, atau teks markdown.";
+                    const rawCode = await callGemini(apiKey, prompt, sysInst);
+                    code = rawCode.replace(/```html/g, "").replace(/```/g, "").trim();
+                    
+                    logBox.innerText += "\n[BERHASIL] Game selesai dibuat!";
+
+                } else {
+                    // MODE 2: MIKIR DULU (LOGIKA / INGATAN) -> BARU BIKIN KODE
+                    logBox.innerText += "> Mode Mikir: Menganalisis bentuk 3D/2D, horor, & kontrol...\n";
+                    
+                    // Step 1: Tahap Berpikir
+                    const thinkPrompt = `Analisis perintah game ini: '${prompt}'. 
+                    Pikirkan baik-baik secara mendalam sebelum membuat kode:
+                    1. Unsur suasana (apakah horor, warna, lighting, fog).
+                    2. Objek apa saja yang dibutuhkan (bentuk, posisi, warna, ukuran).
+                    3. Kontrol keyboard/mouse & cara mainnya.
+                    Tuliskan perencanaan ini secara singkat.`;
+
+                    const thoughtLog = await callGemini(apiKey, thinkPrompt);
+                    logBox.innerText += "\n--- HASIL PIKIRAN/INGATAN AI ---\n" + thoughtLog + "\n-----------------------------------\n";
+                    logBox.innerText += "\n> Menulis kode game berdasarkan ingatan di atas...\n";
+
+                    // Step 2: Eksekusi Kode berdasarkan Hasil Berpikir
+                    const buildPrompt = `Gunakan HASIL PEMIKIRAN berikut untuk membuat game:\n\n${thoughtLog}\n\nBuat kode game HTML + JS (Three.js / HTML5 Canvas) LENGKAP dan BISA DIMAINKAN. DILARANG MENULIS TEKS PENJELASAN. Kembalikan 100% MURNI kode HTML.`;
+                    const sysInst = "Kamu adalah Senior Game Developer Engine. Hasilkan 100% MURNI kode HTML yang berisi script JS Three.js/Canvas.";
+                    
+                    const rawCode = await callGemini(apiKey, buildPrompt, sysInst);
+                    code = rawCode.replace(/```html/g, "").replace(/```/g, "").trim();
+                    
+                    logBox.innerText += "\n[BERHASIL] Game kualitas tinggi selesai dibuat!";
+                }
+
+                // Inject langsung ke iframe!
+                iframe.srcdoc = code;
+
+            } catch (err) {
+                logBox.innerText += `\n[ERROR]: ${err.message}`;
+            }
+        }
+    </script>
+</body>
+</html>
