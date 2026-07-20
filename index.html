@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>AI Game Engine - Grok Edition</title>
+    <title>AI Game Engine - Llama Edition</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: monospace; }
         body { display: flex; height: 100vh; background: #0f111a; color: #fff; }
@@ -27,15 +27,15 @@
 <body>
 
     <div id="panel">
-        <h2>AI GAME ENGINE (GROK)</h2>
+        <h2>AI GAME ENGINE (LLAMA)</h2>
         
-        <label>xAI / Grok API Key:</label>
-        <input type="password" id="apiKey" placeholder="xai-..." />
+        <label>Groq API Key:</label>
+        <input type="password" id="apiKey" placeholder="gsk_..." />
         
-        <label>Model Grok:</label>
+        <label>Model Llama:</label>
         <select id="model">
-            <option value="grok-2-latest">Grok 2 (Versi Terbaru)</option>
-            <option value="grok-beta">Grok Beta</option>
+            <option value="llama-3.3-70b-versatile">Llama 3.3 70B (Paling Pintar)</option>
+            <option value="llama-3.1-8b-instant">Llama 3.1 8B (Super Ngebut)</option>
         </select>
         
         <label>Perintah Game:</label>
@@ -49,7 +49,7 @@
         
         <button onclick="generateGame()">GENERATE GAME</button>
         
-        <div class="log-title">PROSES / INGATAN GROK:</div>
+        <div class="log-title">PROSES / INGATAN LLAMA:</div>
         <div id="log-container">Menunggu perintah...</div>
     </div>
 
@@ -58,8 +58,8 @@
     </div>
 
     <script>
-        async function callGrok(apiKey, model, systemInstruction, userPrompt) {
-            const url = 'https://api.xai.com/v1/chat/completions';
+        async function callLlama(apiKey, model, systemInstruction, userPrompt) {
+            const url = 'https://api.groq.com/openai/v1/chat/completions';
             
             const messages = [];
             if (systemInstruction) {
@@ -76,7 +76,7 @@
                 body: JSON.stringify({
                     model: model,
                     messages: messages,
-                    temperature: 0.5
+                    temperature: 0.6
                 })
             });
 
@@ -93,53 +93,43 @@
             const logBox = document.getElementById('log-container');
             const iframe = document.getElementById('game-preview');
 
-            if (!apiKey) return alert('Masukin API Key Grok / xAI lu dulu bro!');
-            if (!prompt) return alert('Isi perintah game-nya dulu!');
+            if (!apiKey) return alert('Masukin Groq API Key lu dulu (awalan gsk_...)!');
+            if (!prompt) return alert('Isi perintah game-nya!');
 
-            logBox.innerText = "> Mengirim perintah ke Grok...\n";
+            logBox.innerText = "> Mengirim perintah ke Llama...\n";
 
             try {
                 let code = "";
                 
                 if (mode === 'fast') {
-                    // MODE 1: LANGSUNG GENERATE KODE
-                    logBox.innerText += "> Mode Sat Set: Grok langsung buat kode HTML + JS...\n";
+                    logBox.innerText += "> Mode Sat Set: Llama langsung buat kode HTML & JS...\n";
                     
-                    const sysInst = "Kamu adalah Engine Pembuat Game murni. HANYA berikan kode HTML tunggal lengkap dengan JavaScript (Three.js/Canvas) di dalamnya. DILARANG MENULIS TEKS PENJELASAN, SALAM, ATAU MARKDOWN TEKS.";
-                    const rawCode = await callGrok(apiKey, model, sysInst, prompt);
+                    const sysInst = "Kamu adalah Engine Pembuat Game murni. HANYA berikan kode HTML tunggal lengkap dengan JavaScript (Three.js/Canvas) di dalamnya. DILARANG MENULIS TEKS PENJELASAN, SALAM, ATAU MARKDOWN.";
+                    const rawCode = await callLlama(apiKey, model, sysInst, prompt);
                     code = rawCode.replace(/```html/g, "").replace(/```/g, "").trim();
                     
-                    logBox.innerText += "\n[BERHASIL] Kode berhasil dibuat!";
+                    logBox.innerText += "\n[BERHASIL] Selesai!";
 
                 } else {
-                    // MODE 2: MIKIR DULU -> BARU BIKIN KODE
-                    logBox.innerText += "> Mode Mikir: Paksa Grok analisa struktur, horor & kontrol dulu...\n";
+                    logBox.innerText += "> Mode Mikir: Menganalisis struktur, horor & kontrol...\n";
                     
-                    // Step 1: Tahap Berpikir
-                    const thinkPrompt = `Analisis perintah game ini: '${prompt}'.
-                    Pikirkan secara mendalam sebelum membuat kode:
-                    1. Unsur suasana (horor, lighting, fog, warna).
-                    2. Objek 3D/2D apa saja yang dibutuhkan (bentuk, posisi, skala).
-                    3. Kontrol keyboard/mouse & kondisi menang/kalah.
-                    Tuliskan hasil pemikiranmu secara jelas dan ringkas.`;
+                    // Tahap Berpikir
+                    const thinkPrompt = `Analisis perintah game ini: '${prompt}'. Pikirkan secara mendalam: 1. Suasana (horor, lighting). 2. Objek 3D/2D. 3. Kontrol & cara main. Tuliskan ringkas.`;
+                    const sysInstThink = "Kamu adalah Senior Game Designer. Pikirkan rencana pembuatan game secara detail.";
+                    const thoughtLog = await callLlama(apiKey, model, sysInstThink, thinkPrompt);
+                    
+                    logBox.innerText += "\n--- PIKIRAN LLAMA ---\n" + thoughtLog + "\n-----------------------\n\n> Menulis kode game berdasarkan ingatan...\n";
 
-                    const sysInstThink = "Kamu adalah Senior Game Designer. Pikirkan rencana pembuatan game secara detail dan terstruktur.";
-                    const thoughtLog = await callGrok(apiKey, model, sysInstThink, thinkPrompt);
+                    // Tahap Eksekusi Kode
+                    const buildPrompt = `Gunakan hasil pemikiran ini:\n\n${thoughtLog}\n\nBuat kode game HTML + JS (Three.js / Canvas) LENGKAP dan BISA DIMAINKAN. DILARANG MENULIS TEKS PENJELASAN. Kembalikan 100% MURNI kode HTML.`;
+                    const sysInstCode = "Kamu adalah Senior Game Developer Engine. Hasilkan HANYA kode HTML lengkap tanpa teks tambahan.";
                     
-                    logBox.innerText += "\n--- HASIL PIKIRAN GROK ---\n" + thoughtLog + "\n-----------------------------\n";
-                    logBox.innerText += "\n> Mengirim hasil ingatan di atas ke Grok untuk dibuatkan kodenya...\n";
-
-                    // Step 2: Eksekusi Kode berdasarkan Hasil Berpikir
-                    const buildPrompt = `Gunakan HASIL PEMIKIRAN berikut sebagai acuan utama:\n\n${thoughtLog}\n\nBuat kode game HTML + JS (Three.js / HTML5 Canvas) LENGKAP dan BISA DIMAINKAN. DILARANG MENULIS TEKS PENJELASAN. Kembalikan 100% MURNI kode HTML.`;
-                    const sysInstCode = "Kamu adalah Senior Web Game Developer Engine. Hasilkan HANYA kode HTML lengkap tanpa teks tambahan.";
-                    
-                    const rawCode = await callGrok(apiKey, model, sysInstCode, buildPrompt);
+                    const rawCode = await callLlama(apiKey, model, sysInstCode, buildPrompt);
                     code = rawCode.replace(/```html/g, "").replace(/```/g, "").trim();
                     
                     logBox.innerText += "\n[BERHASIL] Game siap dimainkan!";
                 }
 
-                // Inject langsung ke iframe!
                 iframe.srcdoc = code;
 
             } catch (err) {
