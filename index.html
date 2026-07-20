@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>AI Game Engine - Pure JS</title>
+    <title>AI Game Engine - Grok Edition</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: monospace; }
         body { display: flex; height: 100vh; background: #0f111a; color: #fff; }
@@ -27,10 +27,16 @@
 <body>
 
     <div id="panel">
-        <h2>AI GAME ENGINE (NO PYTHON)</h2>
+        <h2>AI GAME ENGINE (GROK)</h2>
         
-        <label>API Key Gemini:</label>
-        <input type="password" id="apiKey" placeholder="Tempel API Key Gemini di sini..." />
+        <label>xAI / Grok API Key:</label>
+        <input type="password" id="apiKey" placeholder="xai-..." />
+        
+        <label>Model Grok:</label>
+        <select id="model">
+            <option value="grok-2-latest">Grok 2 (Versi Terbaru)</option>
+            <option value="grok-beta">Grok Beta</option>
+        </select>
         
         <label>Perintah Game:</label>
         <textarea id="prompt" placeholder="Contoh: Buatkan game 3D horor labirin pake Three.js..."></textarea>
@@ -43,7 +49,7 @@
         
         <button onclick="generateGame()">GENERATE GAME</button>
         
-        <div class="log-title">PROSES / INGATAN AI:</div>
+        <div class="log-title">PROSES / INGATAN GROK:</div>
         <div id="log-container">Menunggu perintah...</div>
     </div>
 
@@ -52,79 +58,85 @@
     </div>
 
     <script>
-        async function callGemini(apiKey, promptText, systemInstruction = "") {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+        async function callGrok(apiKey, model, systemInstruction, userPrompt) {
+            const url = 'https://api.xai.com/v1/chat/completions';
             
-            const payload = {
-                contents: [{ parts: [{ text: promptText }] }]
-            };
-
+            const messages = [];
             if (systemInstruction) {
-                payload.systemInstruction = {
-                    parts: [{ text: systemInstruction }]
-                };
+                messages.push({ role: 'system', content: systemInstruction });
             }
+            messages.push({ role: 'user', content: userPrompt });
 
             const response = await fetch(url, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${apiKey}`
+                },
+                body: JSON.stringify({
+                    model: model,
+                    messages: messages,
+                    temperature: 0.5
+                })
             });
 
             const data = await response.json();
-            if (data.error) throw new Error(data.error.message);
-            return data.candidates[0].content.parts[0].text;
+            if (data.error) throw new Error(data.error.message || JSON.stringify(data.error));
+            return data.choices[0].message.content;
         }
 
         async function generateGame() {
             const apiKey = document.getElementById('apiKey').value.trim();
+            const model = document.getElementById('model').value;
             const prompt = document.getElementById('prompt').value.trim();
             const mode = document.getElementById('mode').value;
             const logBox = document.getElementById('log-container');
             const iframe = document.getElementById('game-preview');
 
-            if (!apiKey) return alert('Masukin API Key Gemini lu dulu bro!');
+            if (!apiKey) return alert('Masukin API Key Grok / xAI lu dulu bro!');
             if (!prompt) return alert('Isi perintah game-nya dulu!');
 
-            logBox.innerText = "> Perintah diterima...\n";
+            logBox.innerText = "> Mengirim perintah ke Grok...\n";
 
             try {
                 let code = "";
                 
                 if (mode === 'fast') {
                     // MODE 1: LANGSUNG GENERATE KODE
-                    logBox.innerText += "> Mode Sat Set: Langsung bikin kode HTML & JS...\n";
+                    logBox.innerText += "> Mode Sat Set: Grok langsung buat kode HTML + JS...\n";
                     
-                    const sysInst = "Kamu adalah Engine Pembuat Game. Berikan MURNI kode HTML tunggal yang didalamnya sudah mencakup CSS dan JS (Three.js/Canvas). DILARANG menulis kata-kata penjelasan, salam, atau teks markdown.";
-                    const rawCode = await callGemini(apiKey, prompt, sysInst);
+                    const sysInst = "Kamu adalah Engine Pembuat Game murni. HANYA berikan kode HTML tunggal lengkap dengan JavaScript (Three.js/Canvas) di dalamnya. DILARANG MENULIS TEKS PENJELASAN, SALAM, ATAU MARKDOWN TEKS.";
+                    const rawCode = await callGrok(apiKey, model, sysInst, prompt);
                     code = rawCode.replace(/```html/g, "").replace(/```/g, "").trim();
                     
-                    logBox.innerText += "\n[BERHASIL] Game selesai dibuat!";
+                    logBox.innerText += "\n[BERHASIL] Kode berhasil dibuat!";
 
                 } else {
-                    // MODE 2: MIKIR DULU (LOGIKA / INGATAN) -> BARU BIKIN KODE
-                    logBox.innerText += "> Mode Mikir: Menganalisis bentuk 3D/2D, horor, & kontrol...\n";
+                    // MODE 2: MIKIR DULU -> BARU BIKIN KODE
+                    logBox.innerText += "> Mode Mikir: Paksa Grok analisa struktur, horor & kontrol dulu...\n";
                     
                     // Step 1: Tahap Berpikir
-                    const thinkPrompt = `Analisis perintah game ini: '${prompt}'. 
-                    Pikirkan baik-baik secara mendalam sebelum membuat kode:
-                    1. Unsur suasana (apakah horor, warna, lighting, fog).
-                    2. Objek apa saja yang dibutuhkan (bentuk, posisi, warna, ukuran).
-                    3. Kontrol keyboard/mouse & cara mainnya.
-                    Tuliskan perencanaan ini secara singkat.`;
+                    const thinkPrompt = `Analisis perintah game ini: '${prompt}'.
+                    Pikirkan secara mendalam sebelum membuat kode:
+                    1. Unsur suasana (horor, lighting, fog, warna).
+                    2. Objek 3D/2D apa saja yang dibutuhkan (bentuk, posisi, skala).
+                    3. Kontrol keyboard/mouse & kondisi menang/kalah.
+                    Tuliskan hasil pemikiranmu secara jelas dan ringkas.`;
 
-                    const thoughtLog = await callGemini(apiKey, thinkPrompt);
-                    logBox.innerText += "\n--- HASIL PIKIRAN/INGATAN AI ---\n" + thoughtLog + "\n-----------------------------------\n";
-                    logBox.innerText += "\n> Menulis kode game berdasarkan ingatan di atas...\n";
+                    const sysInstThink = "Kamu adalah Senior Game Designer. Pikirkan rencana pembuatan game secara detail dan terstruktur.";
+                    const thoughtLog = await callGrok(apiKey, model, sysInstThink, thinkPrompt);
+                    
+                    logBox.innerText += "\n--- HASIL PIKIRAN GROK ---\n" + thoughtLog + "\n-----------------------------\n";
+                    logBox.innerText += "\n> Mengirim hasil ingatan di atas ke Grok untuk dibuatkan kodenya...\n";
 
                     // Step 2: Eksekusi Kode berdasarkan Hasil Berpikir
-                    const buildPrompt = `Gunakan HASIL PEMIKIRAN berikut untuk membuat game:\n\n${thoughtLog}\n\nBuat kode game HTML + JS (Three.js / HTML5 Canvas) LENGKAP dan BISA DIMAINKAN. DILARANG MENULIS TEKS PENJELASAN. Kembalikan 100% MURNI kode HTML.`;
-                    const sysInst = "Kamu adalah Senior Game Developer Engine. Hasilkan 100% MURNI kode HTML yang berisi script JS Three.js/Canvas.";
+                    const buildPrompt = `Gunakan HASIL PEMIKIRAN berikut sebagai acuan utama:\n\n${thoughtLog}\n\nBuat kode game HTML + JS (Three.js / HTML5 Canvas) LENGKAP dan BISA DIMAINKAN. DILARANG MENULIS TEKS PENJELASAN. Kembalikan 100% MURNI kode HTML.`;
+                    const sysInstCode = "Kamu adalah Senior Web Game Developer Engine. Hasilkan HANYA kode HTML lengkap tanpa teks tambahan.";
                     
-                    const rawCode = await callGemini(apiKey, buildPrompt, sysInst);
+                    const rawCode = await callGrok(apiKey, model, sysInstCode, buildPrompt);
                     code = rawCode.replace(/```html/g, "").replace(/```/g, "").trim();
                     
-                    logBox.innerText += "\n[BERHASIL] Game kualitas tinggi selesai dibuat!";
+                    logBox.innerText += "\n[BERHASIL] Game siap dimainkan!";
                 }
 
                 // Inject langsung ke iframe!
